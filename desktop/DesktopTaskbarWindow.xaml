@@ -4,7 +4,7 @@
         Title="LocalLink Windows 11 Taskbar" Height="56" Width="1160"
         Icon="Assets/locallink.ico"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize">
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize">
     <Window.Resources>
         <!-- Crisp dark hover template so taskbar buttons never flash white -->
         <Style x:Key="TbBtn" TargetType="Button">

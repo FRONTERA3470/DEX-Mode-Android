@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Button = System.Windows.Controls.Button;
@@ -18,10 +20,32 @@ public partial class DesktopTaskbarWindow : Window
     private readonly UsbDesktopManager _usb;
     private readonly AppConfig _config;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _visibilityTimer;
     private List<PhoneAppInfo> _running = new();
     private int _displayId = -1;
     private bool _refreshing;
+    private bool _sessionActive;
+    private DateTime _shownAtUtc = DateTime.MinValue;
     private DateTime _lastBatteryCheck = DateTime.MinValue;
+
+    public bool IsSessionActive => _sessionActive;
+
+    private const uint GA_ROOTOWNER = 3;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     public DesktopTaskbarWindow(UsbDesktopManager usb, AppConfig config)
     {
@@ -34,6 +58,9 @@ public partial class DesktopTaskbarWindow : Window
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _timer.Tick += async (_, _) => await RefreshStatusAsync();
         _timer.Start();
+
+        _visibilityTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _visibilityTimer.Tick += (_, _) => SyncVisibilityWithDesktopWindow();
         UpdateClock();
     }
 
@@ -69,6 +96,8 @@ public partial class DesktopTaskbarWindow : Window
     public async void ShowForDisplay(int displayId, List<PhoneAppInfo> cachedApps)
     {
         _displayId = displayId;
+        _sessionActive = true;
+        _shownAtUtc = DateTime.UtcNow;
         var mode = _usb.ActiveIsWireless ? "Wi-Fi/Hotspot" : "USB";
         DisplayBadge.Text = $"{mode} • #{displayId}";
         RecentsTitle.Text = $"Open Apps — Display #{displayId}";
@@ -77,17 +106,86 @@ public partial class DesktopTaskbarWindow : Window
         RebuildRunningPills();
         PositionAtBottomCenter();
         Show();
+        _visibilityTimer.Start();
         await RefreshStatusAsync();
     }
 
     public void HideTaskbar()
     {
+        _sessionActive = false;
         _displayId = -1;
+        _visibilityTimer.Stop();
         _running.Clear();
         _lastBatteryCheck = DateTime.MinValue;
         RecentsPopup.IsOpen = false;
         RebuildRunningPills();
         if (IsVisible) Hide();
+    }
+
+    private void SyncVisibilityWithDesktopWindow()
+    {
+        if (!_sessionActive)
+        {
+            _visibilityTimer.Stop();
+            if (IsVisible) Hide();
+            return;
+        }
+
+        // Sub-second self-healing: hide immediately if scrcpy exited for any reason
+        if (!_usb.IsDesktopRunning)
+        {
+            HideTaskbar();
+            return;
+        }
+
+        var scrcpyHwnd = _usb.DesktopWindowHandle;
+        if (scrcpyHwnd == IntPtr.Zero)
+        {
+            // Brief grace period while scrcpy creates its window on startup
+            if ((DateTime.UtcNow - _shownAtUtc).TotalSeconds > 3 && IsVisible)
+            {
+                RecentsPopup.IsOpen = false;
+                Hide();
+            }
+            return;
+        }
+
+        bool scrcpyMinimizedOrHidden = IsIconic(scrcpyHwnd) || !IsWindowVisible(scrcpyHwnd);
+        bool shouldShow = false;
+        if (!scrcpyMinimizedOrHidden)
+        {
+            var fg = GetForegroundWindow();
+            var myHwnd = new WindowInteropHelper(this).Handle;
+            if (fg == scrcpyHwnd || (myHwnd != IntPtr.Zero && fg == myHwnd))
+            {
+                shouldShow = true;
+            }
+            else if (fg != IntPtr.Zero && myHwnd != IntPtr.Zero && GetAncestor(fg, GA_ROOTOWNER) == myHwnd)
+            {
+                shouldShow = true;
+            }
+            else if (RecentsPopup.IsOpen && fg != IntPtr.Zero)
+            {
+                GetWindowThreadProcessId(fg, out uint fgPid);
+                shouldShow = fgPid == (uint)Environment.ProcessId;
+            }
+            // Brief grace period right after launching Desktop Mode before scrcpy steals focus
+            else if ((DateTime.UtcNow - _shownAtUtc).TotalSeconds < 1.5)
+            {
+                shouldShow = true;
+            }
+        }
+
+        if (shouldShow && !IsVisible)
+        {
+            PositionAtBottomCenter();
+            Show();
+        }
+        else if (!shouldShow && IsVisible)
+        {
+            RecentsPopup.IsOpen = false;
+            Hide();
+        }
     }
 
     private void UpdateClock()
@@ -101,7 +199,7 @@ public partial class DesktopTaskbarWindow : Window
     {
         UpdateClock();
         // Self-healing watchdog: if scrcpy/Desktop Mode is no longer running, ALWAYS hide the taskbar!
-        if (IsVisible && !_usb.IsDesktopRunning)
+        if ((IsVisible || _sessionActive) && !_usb.IsDesktopRunning)
         {
             HideTaskbar();
             return;
@@ -321,14 +419,14 @@ public partial class DesktopTaskbarWindow : Window
 
     private void CloseDesktop_Click(object sender, RoutedEventArgs e)
     {
-        RecentsPopup.IsOpen = false;
         _usb.StopDesktopDisplay();
-        Hide();
+        HideTaskbar();
     }
 
     protected override void OnClosed(EventArgs e)
     {
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _visibilityTimer.Stop();
         _timer.Stop();
         base.OnClosed(e);
     }

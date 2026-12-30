@@ -406,7 +406,7 @@ public partial class MainWindow : Window
                 }
             }
             // Self-healing taskbar check: never leave the floating taskbar stranded after Desktop Mode closes
-            if (!_usb.IsDesktopRunning && _taskbar.IsVisible)
+            if (!_usb.IsDesktopRunning && (_taskbar.IsVisible || _taskbar.IsSessionActive))
                 _taskbar.HideTaskbar();
 
             if (connected)

@@ -43,6 +43,29 @@ public sealed class UsbDesktopManager
     public bool ActiveIsWireless => ActiveSerial != null && ActiveSerial.Contains(':');
     public int? ActiveDisplayId { get; private set; }
     public bool IsDesktopRunning => _desktopProcess is { HasExited: false };
+    public IntPtr DesktopWindowHandle
+    {
+        get
+        {
+            var p = _desktopProcess;
+            if (p == null) return IntPtr.Zero;
+            try
+            {
+                if (p.HasExited) return IntPtr.Zero;
+                var h = p.MainWindowHandle;
+                if (h == IntPtr.Zero)
+                {
+                    p.Refresh();
+                    h = p.MainWindowHandle;
+                }
+                return h;
+            }
+            catch
+            {
+                return IntPtr.Zero;
+            }
+        }
+    }
     public bool IsAudioStreaming => _audioProcess is { HasExited: false };
     public bool IsDirectCameraRunning => _cameraProcess is { HasExited: false };
 
