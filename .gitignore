@@ -1,0 +1,29 @@
+# Build artifacts (.NET & Android)
+desktop/bin/
+desktop/obj/
+installer/bin/
+installer/obj/
+installer/stage/
+installer/dist/
+installer/payload.zip
+android/build/
+
+# Private signing keystore (NEVER commit)
+*.keystore
+*.jks
+
+# Large third-party downloaded binaries (re-download separately when building)
+tools/scrcpy/
+tools/zerotier/
+
+# Personal/local scripts & configs
+restore_removed_apps.ps1
+config.json
+*.log
+*.user
+*.suo
+*.pdb
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

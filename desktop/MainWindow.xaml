@@ -1,0 +1,746 @@
+<Window x:Class="LocalLink.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LocalLink — Zero-Telemetry Ecosystem"
+        Icon="Assets/locallink.ico"
+        Width="1120" Height="640" MinWidth="760" MinHeight="480"
+        Background="{StaticResource BgDark}"
+        Foreground="{StaticResource TextPrimary}"
+        WindowStartupLocation="CenterScreen"
+        SizeChanged="MainWindow_SizeChanged"
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarCol" Width="216"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="12,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="4,0,4,10">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="Assets/locallink.png" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="LocalLink" FontSize="16" FontWeight="Bold"/>
+                            <Border x:Name="HeaderConnPill" Background="#1D283A" CornerRadius="6" Padding="6,2" Margin="0,3,0,0" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="HeaderConnDot" Width="6" Height="6" Fill="#64748B" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="HeaderConnText" Text="Disconnected" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Bottom Status Pill -->
+                <Border DockPanel.Dock="Bottom" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,12,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="WifiDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="WifiStatusLabel" Text="Phone: Waiting…" FontSize="11.5" Foreground="{StaticResource TextPrimary}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                            <Ellipse x:Name="UsbDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="UsbStatusLabel" Text="USB: Checking…" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Nav Buttons -->
+                <StackPanel>
+                    <Button Style="{StaticResource NavBtn}" Content="  ⌂   Dashboard" Click="Nav_Click" Tag="Dashboard"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  🖥   Desktop Mode" Click="Nav_Click" Tag="Desktop"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  💬   Messages (SMS)" Click="Nav_Click" Tag="Sms"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  🔊   Audio Routing" Click="Nav_Click" Tag="Audio"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  📁   Files &amp; Photos" Click="Nav_Click" Tag="Files"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  📋   Clipboard Sync" Click="Nav_Click" Tag="Clipboard"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  🖱   Remote Control" Click="Nav_Click" Tag="Remote"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  📷   Shared Camera" Click="Nav_Click" Tag="Camera"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  🔔   Notifications &amp; Calls" Click="Nav_Click" Tag="Notifications"/>
+                    <Button Style="{StaticResource NavBtn}" Content="  🛡   Privacy &amp; Logs" Click="Nav_Click" Tag="Privacy"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid x:Name="MainContentGrid" Grid.Column="1" Margin="18,16">
+
+            <!-- 1. DASHBOARD -->
+            <ScrollViewer x:Name="PageDashboard" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Dashboard" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Universal bridge for any Windows PC &amp; Android phone — USB, Local Wi-Fi, Hotspot, or VPN." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+
+                    <UniformGrid x:Name="DashTopGrid" Columns="2" Margin="-6,0,-6,12">
+                        <Border Style="{StaticResource Card}" Margin="6,0,6,8">
+                            <StackPanel>
+                                <TextBlock Text="WI-FI / HOTSPOT PAIRING" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                                <TextBlock Text="Enter this IP &amp; code in the LocalLink phone app:" Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                <TextBlock Text="PC Address(es):" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="DashIpsText" Text="Detecting…" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                                <TextBlock Text="Pairing Code (Token):" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                                <WrapPanel Margin="0,4,0,0" VerticalAlignment="Center">
+                                    <Border Background="{StaticResource BgDark}" CornerRadius="8" Padding="14,6" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" Margin="0,0,8,6">
+                                        <TextBlock x:Name="DashTokenText" Text="--------" FontSize="22" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource AccentGreen}"/>
+                                    </Border>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="Copy" Margin="0,0,6,6" Click="CopyToken_Click"/>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="New Code" Margin="0,0,0,6" Click="RegenToken_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="6,0,6,8">
+                            <StackPanel>
+                                <TextBlock Text="CONNECTED PHONE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentGreen}"/>
+                                <TextBlock x:Name="DashPhoneName" Text="No phone paired yet" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,2" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="DashPhoneDetails" Text="Connect any Android phone on the same Wi-Fi, hotspot, or USB." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,8,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Target:" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                    <ComboBox x:Name="ActivePhoneCombo" MinWidth="150" MaxWidth="220" Background="White" Foreground="Black" Margin="0,0,6,4" SelectionChanged="ActivePhoneCombo_Changed"/>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="Forget" Margin="0,0,0,4" Padding="8,3" FontSize="11" Click="ForgetPhone_Click"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Style="{StaticResource PrimaryBtn}" Content="Scan Wi-Fi" Margin="0,0,6,6" Click="ScanWifi_Click"/>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="USB Quick-Pair" Margin="0,0,6,6" Click="UsbQuickPair_Click"/>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="Install APK" Margin="0,0,6,6" Click="InstallApk_Click"/>
+                                    <Button Style="{StaticResource SecondaryBtn}" Content="Firewall" Margin="0,0,0,6" Click="AddFirewallRules_Click"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="DashUsbActionStatus" Text="" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- Internet Access (ZeroTier Encrypted Virtual LAN) -->
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock Text="INTERNET ACCESS — ZEROTIER (PRIVATE ENCRYPTED MESH)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ZtStatusBadge" DockPanel.Dock="Right" Text="Checking…" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="ZtDetailsText" Text="Use ZeroTier to connect your phone and laptop over the internet (4G/5G/other Wi-Fi) with zero port forwarding." Foreground="{StaticResource TextMuted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBox x:Name="ZtNetIdBox" Width="175" Padding="7,5" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" ToolTip="16-character ZeroTier Network ID" Margin="0,0,6,6"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Join" Margin="0,0,6,6" Click="ZtJoin_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Leave" Margin="0,0,6,6" Click="ZtLeave_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Refresh" Margin="0,0,6,6" Click="ZtRefresh_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Copy ZT IP" Margin="0,0,6,6" Click="ZtCopyIp_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Install Phone ZT" Margin="0,0,6,6" Click="ZtInstallPhoneApk_Click" ToolTip="Installs the bundled ZeroTier One APK onto your connected Android phone via USB/ADB."/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Get ZeroTier" Margin="0,0,0,6" Click="ZtInstall_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="ZtNetworksText" Text="" FontSize="11" FontFamily="Consolas" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Discovered Wi-Fi / Hotspot Phones -->
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="DISCOVERED PHONES ON WI-FI / HOTSPOT" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock x:Name="ScanStatusText" Text="Click Scan Wi-Fi to find LocalLink phones automatically" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <Button x:Name="DashScanBtn" Style="{StaticResource SecondaryBtn}" Content="Scan Wi-Fi" Padding="10,4" Click="ScanWifi_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <ItemsControl x:Name="DiscoveredPhonesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource BgDark}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,3">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource PrimaryBtn}" Content="Pair App" Padding="10,5" FontSize="11.5" Tag="{Binding Ip}" Click="InviteDiscoveredPhone_Click" IsEnabled="{Binding HasApp}"/>
+                                                    <Button Style="{StaticResource SecondaryBtn}" Content="Connect DeX" Padding="10,5" FontSize="11.5" Margin="6,0,0,0" Tag="{Binding Ip}" Click="ConnectDiscoveredDex_Click" IsEnabled="{Binding HasWirelessAdb}"/>
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="13"/>
+                                                    <TextBlock Text="{Binding DetailLine}" Foreground="{StaticResource AccentGreen}" FontSize="11.5"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid x:Name="DashCardsGrid" Columns="3" Margin="-6,4,-6,12">
+                        <Border Style="{StaticResource Card}" Margin="6,0,6,8">
+                            <StackPanel>
+                                <TextBlock Text="⚡ Desktop Mode + Taskbar" FontWeight="SemiBold" FontSize="14"/>
+                                <TextBlock Text="USB virtual display with floating DeX taskbar, app drawer, Back/Home/Recents &amp; screenshot." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Launch Desktop Mode" Click="QuickLaunchDesktop_Click"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Margin="6,0,6,8">
+                            <StackPanel>
+                                <TextBlock Text="💬 SMS &amp; Inline Replies" FontWeight="SemiBold" FontSize="14"/>
+                                <TextBlock Text="Two-way SMS conversations plus inline replies to WhatsApp, Telegram &amp; Messages notifications." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Open Messages" Click="Nav_Click" Tag="Sms"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Margin="6,0,6,8">
+                            <StackPanel>
+                                <TextBlock Text="🔊 Audio Routing" FontWeight="SemiBold" FontSize="14"/>
+                                <TextBlock Text="Stream phone audio or mic over USB, or control volume &amp; media playback over Wi-Fi / hotspot." Foreground="{StaticResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Open Audio Routing" Click="Nav_Click" Tag="Audio"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="PRIVACY STATUS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="DashPrivacyStats" Text="0 external hosts contacted  •  0 analytics / telemetry SDKs  •  LAN/Hotspot/USB only" Foreground="{StaticResource TextMuted}" FontSize="12.5"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 2. DESKTOP MODE (USB / WI-FI / HOTSPOT + TASKBAR) -->
+            <Grid x:Name="PageDesktop" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Desktop Mode (USB / Wi-Fi / Hotspot) + DeX Taskbar" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Works over USB, same Wi-Fi, or phone hotspot on any Android 10–16 phone. Uses LocalLink Windows 11 Desktop Home." Foreground="{StaticResource TextMuted}" Margin="0,4,0,12"/>
+                </StackPanel>
+
+                <!-- Connection Mode Bar (USB / Wi-Fi / Hotspot) — wraps cleanly on compact laptops -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,10" Padding="14,10">
+                    <StackPanel>
+                        <WrapPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,6">
+                                <TextBlock Text="Connection:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="ConnModeCombo" Width="145" SelectedIndex="0" Background="White" Foreground="Black" SelectionChanged="ConnModeCombo_Changed">
+                                    <ComboBoxItem Content="Auto (USB / Wi-Fi)"/>
+                                    <ComboBoxItem Content="USB Only"/>
+                                    <ComboBoxItem Content="Wi-Fi / Hotspot"/>
+                                </ComboBox>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Enable Wireless (USB)" Margin="8,0,0,0" Click="EnableWirelessAdb_Click"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                <TextBox x:Name="WifiConnectBox" Width="145" Padding="7,5" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" ToolTip="Phone IP:port (e.g. 192.168.x.x:5555 or VPN IP:5555)"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Connect IP" Margin="6,0,0,0" Click="ConnectWireless_Click"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Scan Wi-Fi" Margin="6,0,0,0" Click="ScanWifiAndShow_Click"/>
+                            </StackPanel>
+                        </WrapPanel>
+                        <WrapPanel VerticalAlignment="Center" Margin="0,4,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,4">
+                                <TextBlock Text="Device:" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="AdbDeviceCombo" Width="185" Background="White" Foreground="Black" SelectionChanged="AdbDeviceCombo_Changed"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,4">
+                                <TextBlock Text="Wireless Pair:" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="PairIpPortBox" Width="125" Padding="6,4" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" ToolTip="Pairing IP:Port"/>
+                                <TextBox x:Name="PairCodeBox" Width="70" Padding="6,4" Margin="6,0,0,0" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" ToolTip="6-digit code"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Pair" Margin="6,0,0,0" Click="PairWireless_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="WirelessStatusText" Text="" FontSize="11.5" Foreground="{StaticResource AccentGreen}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,10" Padding="14,10">
+                    <WrapPanel VerticalAlignment="Center">
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Text="Resolution" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="ResCombo" Width="115" SelectedIndex="0" Background="White" Foreground="Black">
+                                <ComboBoxItem Content="1920x1080"/>
+                                <ComboBoxItem Content="1600x900"/>
+                                <ComboBoxItem Content="1280x720"/>
+                                <ComboBoxItem Content="2560x1440"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Text="DPI" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="DpiCombo" Width="74" SelectedIndex="2" Background="White" Foreground="Black">
+                                <ComboBoxItem Content="160"/>
+                                <ComboBoxItem Content="200"/>
+                                <ComboBoxItem Content="240"/>
+                                <ComboBoxItem Content="320"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,6">
+                            <CheckBox x:Name="UseLocalHomeCheck" Content="Use Windows 11 Desktop Home" Foreground="{StaticResource TextPrimary}" IsChecked="True"/>
+                            <CheckBox x:Name="AudioCheck" Content="Forward audio" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,2,0,0"/>
+                            <CheckBox x:Name="TaskbarCheck" Content="Always-on Back / Home / Start taskbar" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,2,0,0" ToolTip="Keeps Back, Home, Recents, Start Menu, Screenshot, and Close visible even over fullscreen apps like Camera."/>
+                            <CheckBox x:Name="AwakeCheck" Content="Keep phone awake" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,2,0,0"/>
+                            <CheckBox x:Name="LowBwCheck" Content="Internet / ZeroTier mode (3M, 30fps)" Foreground="{StaticResource AccentGreen}" IsChecked="False" Margin="0,2,0,0" ToolTip="Saves mobile data and reduces lag when connecting over ZeroTier / 4G / 5G."/>
+                        </StackPanel>
+                        <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Open Desktop Mode" Margin="0,0,6,4" Click="QuickLaunchDesktop_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Stop" Margin="0,0,6,4" Click="StopDesktop_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Toggle Flags" Margin="0,0,0,4" Click="ToggleDesktopFlags_Click"/>
+                        </WrapPanel>
+                    </WrapPanel>
+                </Border>
+
+                <Border Grid.Row="3" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <TextBox x:Name="AppSearchBox" Width="190" Padding="8,5" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" TextChanged="AppSearchBox_TextChanged"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Refresh Apps" Margin="8,0,0,0" Click="RefreshApps_Click"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Launch App" Margin="8,0,0,0" Click="LaunchSelectedApp_Click"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Launch Any Phone App on Virtual Display" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="DesktopFlagsLabel" Text="Double-click an app to open it on the active display." FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <ListBox x:Name="PhoneAppsList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}"
+                                 BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" FontSize="13"
+                                 MouseDoubleClick="PhoneAppsList_MouseDoubleClick"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 3. TWO-WAY SMS -->
+            <Grid x:Name="PageSms" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Sync SMS from Phone" VerticalAlignment="Center" Click="SyncSms_Click"/>
+                    <StackPanel>
+                        <TextBlock Text="Messages (Two-Way SMS)" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="Read and reply to SMS over Wi-Fi / hotspot. Requires SMS permissions on phone (on Android 16 sideload, tap App Info → Allow restricted settings)." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.33*" MinWidth="170" MaxWidth="290"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="0.67*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Thread List -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="CONVERSATIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="4,0,4,8"/>
+                            <ListBox x:Name="SmsThreadsList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}"
+                                     SelectionChanged="SmsThreadsList_SelectionChanged"/>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Conversation & Composer -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="To:" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="SmsToBox" Width="220" Padding="8,5" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}"/>
+                                <TextBlock x:Name="SmsContactLabel" Text="" Foreground="{StaticResource AccentGreen}" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                            </StackPanel>
+
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Send SMS" Margin="8,0,0,0" Click="SendSms_Click"/>
+                                <TextBox x:Name="SmsBodyBox" Height="42" Padding="10,8" TextWrapping="Wrap"
+                                         Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}"/>
+                            </DockPanel>
+
+                            <ListView x:Name="SmsMessagesList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="Dir" Width="76" DisplayMemberBinding="{Binding DirectionLabel}"/>
+                                        <GridViewColumn x:Name="SmsColBody" Header="Message" Width="320" DisplayMemberBinding="{Binding Body}"/>
+                                        <GridViewColumn Header="Time" Width="105" DisplayMemberBinding="{Binding TimeText}"/>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 4. AUDIO ROUTING -->
+            <ScrollViewer x:Name="PageAudio" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Audio Routing &amp; Media Controls" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Route phone audio or microphone over USB (scrcpy v5.2), and control volume &amp; playback wirelessly over Wi-Fi / hotspot." Foreground="{StaticResource TextMuted}" Margin="0,4,0,18"/>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="USB AUDIO STREAMING (LOSSLESS / LOW-LATENCY)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,0,0,10"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Codec" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="AudioCodecCombo" Width="100" SelectedIndex="0" Background="White" Foreground="Black">
+                                        <ComboBoxItem Content="opus"/>
+                                        <ComboBoxItem Content="aac"/>
+                                        <ComboBoxItem Content="flac"/>
+                                        <ComboBoxItem Content="raw"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Buffer (ms)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="AudioBufCombo" Width="100" SelectedIndex="1" Background="White" Foreground="Black">
+                                        <ComboBoxItem Content="20"/>
+                                        <ComboBoxItem Content="50"/>
+                                        <ComboBoxItem Content="100"/>
+                                        <ComboBoxItem Content="150"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <CheckBox x:Name="AudioDupCheck" Content="Keep playing on phone too (--audio-dup)" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Margin="8,14,0,0"/>
+                            </StackPanel>
+
+                            <WrapPanel>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Route Phone Audio → Laptop" Margin="0,0,8,6" Click="AudioStartOut_Click"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="Use Phone Mic → Laptop" Margin="0,0,8,6" Click="AudioStartMic_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Stop Audio Stream" Margin="0,0,12,6" Click="AudioStop_Click"/>
+                                <TextBlock x:Name="AudioStreamStatus" Text="Stopped" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,0,6" FontWeight="Medium"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="WI-FI / HOTSPOT REMOTE VOLUME &amp; MEDIA" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentGreen}"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Refresh Levels" HorizontalAlignment="Right" Click="AudioRefresh_Click"/>
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Media Volume" VerticalAlignment="Center"/>
+                                <Slider x:Name="MediaVolSlider" Grid.Column="1" Minimum="0" Maximum="15" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="MediaVol_Changed" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="MediaVolLabel" Grid.Column="2" Text="--/--" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Ring Volume" VerticalAlignment="Center"/>
+                                <Slider x:Name="RingVolSlider" Grid.Column="1" Minimum="0" Maximum="15" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="RingVol_Changed" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="RingVolLabel" Grid.Column="2" Text="--/--" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Alarm Volume" VerticalAlignment="Center"/>
+                                <Slider x:Name="AlarmVolSlider" Grid.Column="1" Minimum="0" Maximum="15" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="AlarmVol_Changed" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AlarmVolLabel" Grid.Column="2" Text="--/--" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource SecondaryBtn}" Content="⏮ Previous" Click="MediaPrev_Click"/>
+                                <Button Style="{StaticResource PrimaryBtn}" Content="⏯ Play / Pause" Margin="8,0,0,0" Click="MediaPlayPause_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="⏭ Next" Margin="8,0,0,0" Click="MediaNext_Click"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="🔇 Toggle Mute" Margin="16,0,0,0" Click="MediaMute_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 5. FILES & PHOTOS -->
+            <Grid x:Name="PageFiles" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Fast Photo &amp; File Sharing" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Raw streaming transfer over your local Wi-Fi or phone hotspot — full speed, no size caps, no cloud." Foreground="{StaticResource TextMuted}" Margin="0,4,0,16"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" BorderBrush="{StaticResource Accent}" BorderThickness="1.5" Margin="0,0,0,14" Padding="24">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="Drop photos or files anywhere in this window to send to your phone" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="TransferStatusText" Text="Incoming files save directly to Downloads\LocalLink" FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center" Margin="0,6,0,12"/>
+                        <ProgressBar x:Name="TransferBar" MinWidth="200" MaxWidth="420" HorizontalAlignment="Stretch" Height="8" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" Margin="0,0,0,10"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Send File(s) to Phone" Click="SendFiles_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Open Received Folder" Margin="10,0,0,0" Click="OpenReceiveFolder_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Transfer History" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <ListView x:Name="FilesList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" MouseDoubleClick="FilesList_DoubleClick">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Direction" Width="90" DisplayMemberBinding="{Binding Direction}"/>
+                                    <GridViewColumn x:Name="FilesColName" Header="File" Width="300" DisplayMemberBinding="{Binding FileName}"/>
+                                    <GridViewColumn Header="Size" Width="100" DisplayMemberBinding="{Binding SizeText}"/>
+                                    <GridViewColumn Header="Status" Width="130" DisplayMemberBinding="{Binding Status}"/>
+                                    <GridViewColumn Header="Time" Width="90" DisplayMemberBinding="{Binding TimeText}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 6. CLIPBOARD SYNC -->
+            <Grid x:Name="PageClipboard" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Clipboard Sync" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Text copied on this laptop pushes to your phone immediately. On Android 10–16, use the app's Send Clipboard button / tile / share sheet to push back." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <CheckBox x:Name="AutoClipCheck" Content="Auto-sync laptop clipboard to phone" Foreground="{StaticResource TextPrimary}" IsChecked="True" Checked="AutoClipCheck_Changed" Unchecked="AutoClipCheck_Changed"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Send Text Now" HorizontalAlignment="Right" Click="SendClipboardNow_Click"/>
+                        </DockPanel>
+                        <TextBox x:Name="ManualClipBox" Height="70" AcceptsReturn="True" TextWrapping="Wrap"
+                                 Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}"
+                                 BorderBrush="{StaticResource BorderSubtle}" Padding="10,8"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBlock Text="Recent Clipboard History (Memory Only — Never Uploaded)" FontSize="14" FontWeight="SemiBold"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Clear" HorizontalAlignment="Right" Click="ClearClipboard_Click"/>
+                        </DockPanel>
+                        <ListView x:Name="ClipList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" MouseDoubleClick="ClipList_DoubleClick">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Direction" Width="110" DisplayMemberBinding="{Binding Direction}"/>
+                                    <GridViewColumn x:Name="ClipColPreview" Header="Content" Width="460" DisplayMemberBinding="{Binding Preview}"/>
+                                    <GridViewColumn Header="Time" Width="90" DisplayMemberBinding="{Binding TimeText}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 10. LOCAL WI-FI REMOTE CONTROL (NO GAME CONTROLLERS) -->
+            <ScrollViewer x:Name="PageRemote" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Remote Control (Local Wi-Fi / Hotspot)" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Control your laptop from the phone app — touchpad mouse, keyboard, numpad, F1–F12, shortcuts, media/PPT remote, PC file browser, task manager, screen preview &amp; power. Zero game controllers, zero ads, zero cloud." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="SECURITY &amp; FEATURE SWITCHES (PAIRING-TOKEN PROTECTED)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="RemoteInputCheck" Content="Allow Touchpad Mouse, Keyboard, Numpad, Media &amp; Presentation Remote (UDP 48769)" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,0,0,6" Checked="RemotePerm_Changed" Unchecked="RemotePerm_Changed"/>
+                            <CheckBox x:Name="RemoteFilesCheck" Content="Allow Phone to Browse &amp; Download PC Files (Read-Only)" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,0,0,6" Checked="RemotePerm_Changed" Unchecked="RemotePerm_Changed"/>
+                            <CheckBox x:Name="RemoteTasksCheck" Content="Allow Remote Task Manager (protected Windows processes blocked)" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,0,0,6" Checked="RemotePerm_Changed" Unchecked="RemotePerm_Changed"/>
+                            <CheckBox x:Name="RemoteScreenCheck" Content="Allow On-Demand PC Screen Preview &amp; Tap-to-Click (opt-in)" Foreground="{StaticResource TextPrimary}" IsChecked="False" Margin="0,0,0,6" Checked="RemotePerm_Changed" Unchecked="RemotePerm_Changed"/>
+                            <CheckBox x:Name="RemotePowerCheck" Content="Allow Power Actions — Lock / Sleep / Restart / Shutdown (opt-in)" Foreground="{StaticResource TextPrimary}" IsChecked="False" Margin="0,0,0,4" Checked="RemotePerm_Changed" Unchecked="RemotePerm_Changed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                        <UniformGrid Columns="3">
+                            <StackPanel>
+                                <TextBlock Text="UDP INPUT PORT" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="RemotePortText" Text="48769" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AccentGreen}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="PACKETS ACCEPTED" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="RemoteAcceptedText" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="REJECTED / UNAUTH" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="RemoteRejectedText" Text="0" FontSize="18" FontWeight="Bold" Foreground="#F59E0B"/>
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="HOW TO USE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,0,0,6"/>
+                            <TextBlock Text="1. Pair your phone with this laptop over Wi-Fi or hotspot.&#10;2. Open the LocalLink phone app and tap 'PC Remote Control'.&#10;3. Use Touchpad (1-finger move, tap = left click, 2-finger tap = right click, 2-finger drag = scroll, Left/Middle/Right buttons), Keyboard, Numpad, F1–F12, Shortcuts, Media/PPT, PC Files, Tasks, Screen, or Power." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" FontSize="12.5"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 7. SHARED CAMERA -->
+            <Grid x:Name="PageCamera" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Shared Camera" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Stream your phone's rear or front camera directly over Wi-Fi / hotspot. Also exposed locally on http://127.0.0.1:48767/cam.mjpg for OBS / VLC." Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,14"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                            <TextBlock Text="Quality:" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                            <ComboBox x:Name="CamSizeCombo" Width="112" SelectedIndex="0" Background="White" Foreground="Black" Margin="0,0,12,4">
+                                <ComboBoxItem Content="1280x720"/>
+                                <ComboBoxItem Content="1920x1080"/>
+                                <ComboBoxItem Content="2560x1440"/>
+                                <ComboBoxItem Content="3840x2160"/>
+                            </ComboBox>
+                            <CheckBox x:Name="CamMicCheck" Content="Record mic audio" Foreground="{StaticResource TextPrimary}" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                            <CheckBox x:Name="CamTorchCheck" Content="Torch (Rear)" Foreground="{StaticResource TextPrimary}" IsChecked="False" VerticalAlignment="Center" Margin="0,0,12,4"/>
+                            <TextBlock Text="Rotate:" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,5,4"/>
+                            <ComboBox x:Name="CamRotateCombo" Width="74" SelectedIndex="0" Background="White" Foreground="Black" Margin="0,0,10,4" SelectionChanged="CamTransform_Changed">
+                                <ComboBoxItem Content="0°"/>
+                                <ComboBoxItem Content="90°"/>
+                                <ComboBoxItem Content="180°"/>
+                                <ComboBoxItem Content="270°"/>
+                            </ComboBox>
+                            <CheckBox x:Name="CamMirrorCheck" Content="Mirror Flip" Foreground="{StaticResource TextPrimary}" IsChecked="False" VerticalAlignment="Center" Margin="0,0,0,4" Checked="CamTransform_Changed" Unchecked="CamTransform_Changed"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Rear Camera" Margin="0,0,6,6" Click="DirectCamBack_Click"/>
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Front Camera" Margin="0,0,6,6" Click="DirectCamFront_Click"/>
+                            <Button Background="#B91C1C" Foreground="White" BorderThickness="0" Padding="12,7" Cursor="Hand" FontWeight="SemiBold" Content="● Record Rear (MP4)" Margin="0,0,6,6" Click="RecordCamBack_Click"/>
+                            <Button Background="#B91C1C" Foreground="White" BorderThickness="0" Padding="12,7" Cursor="Hand" FontWeight="SemiBold" Content="● Record Front (MP4)" Margin="0,0,6,6" Click="RecordCamFront_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Stop &amp; Save" Margin="0,0,0,6" Click="CamStop_Click"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,2,0,0">
+                            <Button Style="{StaticResource PrimaryBtn}" Content="Mirror Full Phone Camera" Margin="0,0,6,6" Click="MirrorPhoneCam_Click" ToolTip="Opens the phone's full stock Camera app on Display #0 (4K/60fps, zoom, stabilization &amp; working shutter)."/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="📸 Photo (Rear)" Margin="0,0,6,6" Click="PhotoRear_Click" ToolTip="Takes a photo using the phone's Rear camera (opens preview if not active)."/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="📸 Photo (Front)" Margin="0,0,6,6" Click="PhotoFront_Click" ToolTip="Takes a photo using the phone's Front camera (opens preview if not active)."/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="● Shutter (Vol+)" Margin="0,0,6,6" Click="CamShutter_Click" ToolTip="Triggers the phone camera shutter button (snaps photo or starts/stops video recording)."/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Open Recordings" Margin="0,0,6,6" Click="OpenRecordingsFolder_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Open Photos" Margin="0,0,0,6" Click="OpenSnapshotsFolder_Click"/>
+                        </WrapPanel>
+                        <TextBlock Text="Tip: Recording captures phone mic straight to MP4 with NO live speaker playback (zero echo). A floating bar stays on top with REC timer, Photo, Switch &amp; Stop &amp; Save." Foreground="{StaticResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <WrapPanel Margin="0,4,0,0" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryBtn}" Content="In-Window Rear" Margin="0,0,6,4" Click="CamStartBack_Click"/>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="In-Window Front" Margin="0,0,12,4" Click="CamStartFront_Click"/>
+                            <TextBlock x:Name="CamStatusText" Text="Idle" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,0,4" FontWeight="Medium" TextWrapping="Wrap"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}" Background="#05080D" Padding="8">
+                    <Grid>
+                        <TextBlock x:Name="CamPlaceholder" Text="Camera stream will appear here when started" Foreground="#475569" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image x:Name="CamImage" Stretch="Uniform" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="CamFlipTransform" ScaleX="1" ScaleY="1"/>
+                                    <RotateTransform x:Name="CamRotateTransform" Angle="0"/>
+                                </TransformGroup>
+                            </Image.RenderTransform>
+                        </Image>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 8. NOTIFICATIONS, INLINE REPLY & CALLS -->
+            <Grid x:Name="PageNotifications" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Notifications, Inline Replies &amp; Call Alerts" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Select any reply-capable notification (WhatsApp, Telegram, Messages, etc.) below to reply right from your laptop." Foreground="{StaticResource TextMuted}" Margin="0,4,0,14"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" BorderBrush="{StaticResource AccentGreen}" BorderThickness="1.5" Margin="0,0,0,14">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="📞" FontSize="22" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <StackPanel>
+                            <TextBlock x:Name="ActiveCallState" Text="NO ACTIVE CALL" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                            <TextBlock x:Name="ActiveCallDetails" Text="Incoming phone calls will trigger an instant popup here." FontSize="14" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBlock Text="Mirrored Phone Notifications" FontSize="14" FontWeight="SemiBold"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <CheckBox x:Name="NotifPopupCheck" Content="Popups" Foreground="{StaticResource TextPrimary}" IsChecked="True" Margin="0,0,14,0" VerticalAlignment="Center" Checked="PopupCheck_Changed" Unchecked="PopupCheck_Changed"/>
+                                <Button Style="{StaticResource SecondaryBtn}" Content="Clear All" Click="ClearNotifs_Click"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ListView x:Name="NotifsList" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="App" Width="115" DisplayMemberBinding="{Binding AppName}"/>
+                                    <GridViewColumn Header="Title" Width="150" DisplayMemberBinding="{Binding Title}"/>
+                                    <GridViewColumn x:Name="NotifColText" Header="Message" Width="280" DisplayMemberBinding="{Binding Text}"/>
+                                    <GridViewColumn Header="Reply" Width="64" DisplayMemberBinding="{Binding ReplyBadge}"/>
+                                    <GridViewColumn Header="Time" Width="70" DisplayMemberBinding="{Binding TimeText}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="12">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Reply Inline" Margin="8,0,0,0" Click="ReplyNotif_Click"/>
+                        <TextBox x:Name="NotifReplyBox" Padding="10,7" Background="{StaticResource BgDark}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 9. PRIVACY & LOGS -->
+            <Grid x:Name="PagePrivacy" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Privacy Guarantee &amp; Local Logs" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock Text="Every feature operates strictly on your local Wi-Fi, phone hotspot, or USB cable." Foreground="{StaticResource TextMuted}" Margin="0,4,0,14"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14">
+                    <UniformGrid Columns="3">
+                        <StackPanel>
+                            <TextBlock Text="EXTERNAL SERVERS" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                            <TextBlock Text="0 (None)" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AccentGreen}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="TRACKERS / TELEMETRY" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                            <TextBlock Text="0 SDKs" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AccentGreen}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="LOCAL REQUESTS HANDLED" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                            <TextBlock x:Name="PrivacyReqCount" Text="0" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                        </StackPanel>
+                    </UniformGrid>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <TextBox x:Name="LogsBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
+                             Background="{StaticResource BgDark}" Foreground="#CBD5E1" FontFamily="Consolas" FontSize="12"
+                             BorderBrush="{StaticResource BorderSubtle}" Padding="10"/>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

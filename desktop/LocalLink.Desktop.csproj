@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>LocalLink</AssemblyName>
+    <RootNamespace>LocalLink.Desktop</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\locallink.ico</ApplicationIcon>
+    <Version>1.6.1</Version>
+    <Product>LocalLink</Product>
+    <Company>LocalLink</Company>
+    <Description>Zero-telemetry local phone-to-laptop ecosystem</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\locallink.ico" />
+    <Resource Include="Assets\locallink.png" />
+  </ItemGroup>
+</Project>
