@@ -27,10 +27,20 @@ public partial class DesktopTaskbarWindow : Window
     private bool _sessionActive;
     private DateTime _shownAtUtc = DateTime.MinValue;
     private DateTime _lastBatteryCheck = DateTime.MinValue;
+    private double _lastDockedLeft = double.NaN;
+    private double _lastDockedTop = double.NaN;
+    private double _lastDockedWidth = double.NaN;
+    private int _lastWidthTier = -1;
 
     public bool IsSessionActive => _sessionActive;
 
     private const uint GA_ROOTOWNER = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
@@ -47,6 +57,12 @@ public partial class DesktopTaskbarWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+
     public DesktopTaskbarWindow(UsbDesktopManager usb, AppConfig config)
     {
         InitializeComponent();
@@ -59,7 +75,7 @@ public partial class DesktopTaskbarWindow : Window
         _timer.Tick += async (_, _) => await RefreshStatusAsync();
         _timer.Start();
 
-        _visibilityTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _visibilityTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         _visibilityTimer.Tick += (_, _) => SyncVisibilityWithDesktopWindow();
         UpdateClock();
     }
@@ -68,29 +84,109 @@ public partial class DesktopTaskbarWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
-            PositionAtBottomCenter();
+            _lastDockedLeft = double.NaN;
+            PositionAtBottomCenter(_usb.DesktopWindowHandle);
             RebuildRunningPills();
         });
     }
 
-    private void PositionAtBottomCenter()
+    private void PositionAtBottomCenter(IntPtr scrcpyHwnd = default)
     {
         var work = SystemParameters.WorkArea;
-        Width = Math.Max(520, Math.Min(1180, work.Width - 24));
-        Left = work.Left + (work.Width - Width) / 2;
-        Top = work.Bottom - Height - 6;
+        double targetLeft, targetTop, targetWidth;
+
+        if (scrcpyHwnd != IntPtr.Zero && TryGetWindowClientDipRect(scrcpyHwnd, out var cLeft, out var cTop, out var cWidth, out var cHeight))
+        {
+            double cBottom = cTop + cHeight;
+            targetWidth = cWidth >= 436
+                ? Math.Max(420, Math.Min(1180, cWidth - 16))
+                : Math.Max(300, cWidth - 8);
+            targetLeft = cLeft + (cWidth - targetWidth) / 2.0;
+
+            // Keep horizontally within desktop work area bounds
+            if (targetLeft < work.Left + 4) targetLeft = work.Left + 4;
+            if (targetLeft + targetWidth > work.Right - 4) targetLeft = Math.Max(work.Left + 4, work.Right - targetWidth - 4);
+
+            // Dock directly BELOW the scrcpy window when there is room (avoids overlapping apps/Start Menu),
+            // otherwise tuck cleanly INSIDE the bottom edge (e.g. when maximized or dragged low).
+            double belowTop = cBottom + 2;
+            double insideTop = Math.Min(cBottom - Height - 6, work.Bottom - Height - 6);
+            targetTop = (belowTop + Height + 4 <= work.Bottom) ? belowTop : insideTop;
+            if (targetTop < work.Top + 4) targetTop = work.Top + 4;
+        }
+        else
+        {
+            targetWidth = Math.Max(520, Math.Min(1180, work.Width - 24));
+            targetLeft = work.Left + (work.Width - targetWidth) / 2;
+            targetTop = work.Bottom - Height - 6;
+        }
+
+        bool movedOrResized = double.IsNaN(_lastDockedLeft)
+            || Math.Abs(targetLeft - _lastDockedLeft) >= 0.5
+            || Math.Abs(targetTop - _lastDockedTop) >= 0.5
+            || Math.Abs(targetWidth - _lastDockedWidth) >= 0.5;
+
+        if (!movedOrResized) return;
+
+        _lastDockedLeft = targetLeft;
+        _lastDockedTop = targetTop;
+        _lastDockedWidth = targetWidth;
+        Width = targetWidth;
+        Left = targetLeft;
+        Top = targetTop;
 
         bool compact = Width < 900;
         bool tiny = Width < 760;
+        bool micro = Width < 560;
+        if (DisplayBadge?.Parent is FrameworkElement badgeBorder)
+            badgeBorder.Visibility = micro ? Visibility.Collapsed : Visibility.Visible;
         if (SearchBtn != null) SearchBtn.Content = tiny ? "🔍" : (compact ? "🔍" : "🔍 Search");
         if (BackBtn != null) BackBtn.Content = tiny ? "◁" : "◁ Back";
         if (HomeBtn != null) HomeBtn.Content = tiny ? "○" : "○ Home";
         if (DateLabel != null) DateLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         if (RecentsCardBorder != null)
         {
-            RecentsCardBorder.Width = Math.Min(440, Math.Max(280, work.Width - 32));
+            RecentsCardBorder.Width = Math.Min(440, Math.Max(280, Width - 24));
             RecentsCardBorder.MaxHeight = Math.Min(420, Math.Max(220, work.Height - 92));
         }
+
+        int tier = Width < 760 ? 0 : (Width < 920 ? 1 : (Width < 1080 ? 2 : 3));
+        if (tier != _lastWidthTier)
+        {
+            _lastWidthTier = tier;
+            RebuildRunningPills();
+        }
+    }
+
+    private bool TryGetWindowClientDipRect(IntPtr hWnd, out double left, out double top, out double width, out double height)
+    {
+        left = top = width = height = 0;
+        if (hWnd == IntPtr.Zero || !GetClientRect(hWnd, out var rc)) return false;
+        int wPx = rc.Right - rc.Left;
+        int hPx = rc.Bottom - rc.Top;
+        if (wPx < 100 || hPx < 100) return false;
+        var pt = new POINT { X = 0, Y = 0 };
+        if (!ClientToScreen(hWnd, ref pt)) return false;
+
+        var src = PresentationSource.FromVisual(this);
+        if (src?.CompositionTarget != null)
+        {
+            var m = src.CompositionTarget.TransformFromDevice;
+            var tl = m.Transform(new System.Windows.Point(pt.X, pt.Y));
+            var br = m.Transform(new System.Windows.Point(pt.X + wPx, pt.Y + hPx));
+            left = tl.X;
+            top = tl.Y;
+            width = br.X - tl.X;
+            height = br.Y - tl.Y;
+        }
+        else
+        {
+            left = pt.X;
+            top = pt.Y;
+            width = wPx;
+            height = hPx;
+        }
+        return true;
     }
 
     public async void ShowForDisplay(int displayId, List<PhoneAppInfo> cachedApps)
@@ -103,8 +199,9 @@ public partial class DesktopTaskbarWindow : Window
         RecentsTitle.Text = $"Open Apps — Display #{displayId}";
         _running.Clear();
         _lastBatteryCheck = DateTime.MinValue;
+        _lastDockedLeft = double.NaN;
         RebuildRunningPills();
-        PositionAtBottomCenter();
+        PositionAtBottomCenter(_usb.DesktopWindowHandle);
         Show();
         _visibilityTimer.Start();
         await RefreshStatusAsync();
@@ -176,12 +273,12 @@ public partial class DesktopTaskbarWindow : Window
             }
         }
 
-        if (shouldShow && !IsVisible)
+        if (shouldShow)
         {
-            PositionAtBottomCenter();
-            Show();
+            PositionAtBottomCenter(scrcpyHwnd);
+            if (!IsVisible) Show();
         }
-        else if (!shouldShow && IsVisible)
+        else if (IsVisible)
         {
             RecentsPopup.IsOpen = false;
             Hide();

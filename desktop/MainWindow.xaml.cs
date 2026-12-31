@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private int _renderScheduled;
     private byte[]? _pendingCamFrame;
     private bool _statusRefreshing;
+    private bool _launchingDesktop;
     private bool _updatingAudioSliders;
     private bool _exiting;
 
@@ -172,7 +173,7 @@ public partial class MainWindow : Window
             {
                 _config.LastPhoneIp = info.RemoteIp;
                 _config.Save();
-                if (string.IsNullOrWhiteSpace(WifiConnectBox.Text))
+                if (!WifiConnectBox.IsKeyboardFocusWithin)
                     WifiConnectBox.Text = $"{info.RemoteIp}:5555";
             }
         });
@@ -839,22 +840,28 @@ public partial class MainWindow : Window
 
     private async void EnableWirelessAdb_Click(object sender, RoutedEventArgs e)
     {
-        WirelessStatusText.Text = "Enabling wireless ADB…";
-        WirelessStatusText.Text = await _usb.EnableWirelessAdbFromUsbAsync();
+        SetWirelessStatus("Enabling wireless ADB…", isWorking: true);
+        var res = await _usb.EnableWirelessAdbFromUsbAsync();
+        bool ok = res.StartsWith("Wireless ready", StringComparison.OrdinalIgnoreCase);
+        SetWirelessStatus(res, isWarning: !ok);
         await RefreshStatusTickAsync();
     }
 
     private async void ConnectWireless_Click(object sender, RoutedEventArgs e)
     {
-        WirelessStatusText.Text = "Connecting…";
-        WirelessStatusText.Text = await _usb.ConnectWirelessHostAsync(WifiConnectBox.Text);
+        SetWirelessStatus("Connecting…", isWorking: true);
+        var res = await _usb.ConnectWirelessHostAsync(WifiConnectBox.Text);
+        bool ok = res.Contains("connected", StringComparison.OrdinalIgnoreCase) && !res.Contains("cannot", StringComparison.OrdinalIgnoreCase) && !res.Contains("failed", StringComparison.OrdinalIgnoreCase);
+        SetWirelessStatus(res, isWarning: !ok);
         await RefreshStatusTickAsync();
     }
 
     private async void PairWireless_Click(object sender, RoutedEventArgs e)
     {
-        WirelessStatusText.Text = "Pairing…";
-        WirelessStatusText.Text = await _usb.PairWirelessDebuggingAsync(PairIpPortBox.Text, PairCodeBox.Text);
+        SetWirelessStatus("Pairing…", isWorking: true);
+        var res = await _usb.PairWirelessDebuggingAsync(PairIpPortBox.Text, PairCodeBox.Text);
+        bool ok = res.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase);
+        SetWirelessStatus(res, isWarning: !ok);
     }
 
     // Desktop Mode actions
@@ -919,42 +926,64 @@ public partial class MainWindow : Window
         return (winX, winY, winW, winH);
     }
 
+    private void SetWirelessStatus(string text, bool isWarning = false, bool isWorking = false)
+    {
+        if (WirelessStatusText == null) return;
+        WirelessStatusText.Text = text;
+        WirelessStatusText.Foreground = isWarning
+            ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
+            : isWorking
+                ? new SolidColorBrush(Color.FromRgb(96, 165, 250))
+                : (Brush)FindResource("AccentGreen");
+    }
+
     private async void QuickLaunchDesktop_Click(object sender, RoutedEventArgs e)
     {
-        // Always ensure we find ANY active USB or Wi-Fi ADB device cleanly, with visible feedback!
-        var (connected, serial, model, _, isWifi) = await _usb.GetConnectedDeviceAsync();
-        if (!connected && _usb.Mode == AdbConnectionMode.WifiHotspot)
+        // Prevent stacked modal popups & overlapping adb connect attempts on rapid clicks
+        if (_launchingDesktop) return;
+        _launchingDesktop = true;
+        try
         {
-            var target = !string.IsNullOrWhiteSpace(WifiConnectBox.Text) ? WifiConnectBox.Text.Trim() : _config.LastPhoneIp;
-            if (!string.IsNullOrWhiteSpace(target))
+            // Always ensure we find ANY active USB or Wi-Fi ADB device cleanly, with visible feedback!
+            var (connected, serial, model, _, isWifi) = await _usb.GetConnectedDeviceAsync();
+            if (!connected && _usb.Mode == AdbConnectionMode.WifiHotspot)
             {
-                WirelessStatusText.Text = $"Connecting DeX over Wi-Fi/Hotspot → {target}…";
-                var res = await _usb.ConnectWirelessHostAsync(target);
-                WirelessStatusText.Text = res;
-                (connected, serial, model, _, isWifi) = await _usb.GetConnectedDeviceAsync();
+                var target = !string.IsNullOrWhiteSpace(WifiConnectBox.Text) ? WifiConnectBox.Text.Trim() : _config.LastPhoneIp;
+                if (!string.IsNullOrWhiteSpace(target))
+                {
+                    SetWirelessStatus($"Connecting DeX over Wi-Fi/Hotspot → {target}…", isWorking: true);
+                    var res = await _usb.ConnectWirelessHostAsync(target);
+                    bool ok = res.Contains("connected", StringComparison.OrdinalIgnoreCase) && !res.Contains("cannot", StringComparison.OrdinalIgnoreCase) && !res.Contains("failed", StringComparison.OrdinalIgnoreCase);
+                    SetWirelessStatus(res, isWarning: !ok);
+                    (connected, serial, model, _, isWifi) = await _usb.GetConnectedDeviceAsync();
+                }
             }
-        }
 
-        if (!connected)
+            if (!connected)
+            {
+                ShowPage("Desktop");
+                var msg = _usb.Mode == AdbConnectionMode.WifiHotspot
+                    ? "No wireless phone connected yet. Enter your phone's current LAN or VPN IP (e.g. 192.168.x.x:5555) and click Connect IP, click Scan Wi-Fi, or plug in USB once and click 'Enable Wireless (USB)'."
+                    : "No phone detected via ADB. Plug in your phone via USB (with USB debugging enabled) or switch to Wi-Fi / Hotspot mode.";
+                SetWirelessStatus(msg, isWarning: true);
+                AppendLog($"[{DateTime.Now:HH:mm:ss}] [DeX] {msg}");
+                System.Windows.MessageBox.Show(this, msg, "LocalLink Desktop Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            bool showTaskbar = TaskbarCheck.IsChecked == true;
+            bool lowBw = LowBwCheck?.IsChecked == true;
+            _config.InternetLowBandwidth = lowBw;
+            _config.Save();
+            var resStr = GetSelectedRes();
+            var bounds = GetDesktopWindowBoundsPx(resStr);
+            SetWirelessStatus($"Starting Desktop Mode on {model} ({(isWifi ? "Wi-Fi/ZeroTier" : "USB")}: {serial}{(lowBw ? ", 3M/30fps" : "")})…");
+            _usb.LaunchDesktopDisplay(resStr, GetSelectedDpi(), null, AudioCheck.IsChecked == true, AwakeCheck.IsChecked == true, UseLocalHomeCheck.IsChecked == true, showTaskbar, showTaskbar ? bounds.MaxHeightPx : 0, bounds.WindowX, bounds.WindowY, bounds.MaxWidthPx, lowBw);
+        }
+        finally
         {
-            ShowPage("Desktop");
-            var msg = _usb.Mode == AdbConnectionMode.WifiHotspot
-                ? "No wireless phone connected yet. Enter your phone's LAN or VPN IP (e.g. 192.168.x.x:5555) and click Connect IP, or plug in USB once and click 'Enable Wireless (from USB)'."
-                : "No phone detected via ADB. Plug in your phone via USB (with USB debugging enabled) or switch to Wi-Fi / Hotspot mode.";
-            WirelessStatusText.Text = msg;
-            AppendLog($"[{DateTime.Now:HH:mm:ss}] [DeX] {msg}");
-            System.Windows.MessageBox.Show(msg, "LocalLink Desktop Mode", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            _launchingDesktop = false;
         }
-
-        bool showTaskbar = TaskbarCheck.IsChecked == true;
-        bool lowBw = LowBwCheck?.IsChecked == true;
-        _config.InternetLowBandwidth = lowBw;
-        _config.Save();
-        var resStr = GetSelectedRes();
-        var bounds = GetDesktopWindowBoundsPx(resStr);
-        WirelessStatusText.Text = $"Starting Desktop Mode on {model} ({(isWifi ? "Wi-Fi/ZeroTier" : "USB")}: {serial}{(lowBw ? ", 3M/30fps" : "")})…";
-        _usb.LaunchDesktopDisplay(resStr, GetSelectedDpi(), null, AudioCheck.IsChecked == true, AwakeCheck.IsChecked == true, UseLocalHomeCheck.IsChecked == true, showTaskbar, showTaskbar ? bounds.MaxHeightPx : 0, bounds.WindowX, bounds.WindowY, bounds.MaxWidthPx, lowBw);
     }
 
     private void StopDesktop_Click(object sender, RoutedEventArgs e) => _usb.StopDesktopDisplay();
